@@ -413,7 +413,11 @@ export function DiscoveryService() {
 			this.needsScan = true;
 			this.busy = false;
 			this.lastAutoAttemptAt = 0;
-			return this.status;
+			
+            this.needsScan = false;
+            this.busy = false;
+            this.setStatus("TCP unavailable: " + tcpLoadState);
+            return this.status;
 		}
 		const refreshId = ++this.refreshId;
 		this.busy = true;
@@ -1138,10 +1142,10 @@ class OpenRGBClient {
 			this.socket = tcp.createSocket();
 			// SignalRGB 2.5.76 exposes "connection" and reports documented aliases such as
 			// "connected" as errors, so bind only the runtime's verified event names.
-			if (!bindSocketEvent(this.socket, "connection", this.handleConnected.bind(this))) {
+			if (!bindLinuxSocketEvents(this.socket, "connection", "connected", this.handleConnected.bind(this))) {
 				throw new Error("SignalRGB TCP socket exposes no connection event");
 			}
-			if (!bindSocketEvent(this.socket, "close", this.handleDisconnected.bind(this)) ||
+			if (!bindLinuxSocketEvents(this.socket, "close", "disconnected", this.handleDisconnected.bind(this)) ||
 				!bindSocketEvent(this.socket, "message", this.handleMessage.bind(this)) ||
 				!bindSocketEvent(this.socket, "error", this.handleError.bind(this))) {
 				throw new Error("SignalRGB TCP socket exposes incomplete event support");
@@ -2475,4 +2479,12 @@ function logFromService(message) {
 
 export function ImageUrl() {
 	return ICON_URL;
+}
+
+
+// LINUX_TCP_FIX
+function bindLinuxSocketEvents(socket, first, second, handler) {
+    const a = bindSocketEvent(socket, first, handler);
+    const b = bindSocketEvent(socket, second, handler);
+    return a || b;
 }
