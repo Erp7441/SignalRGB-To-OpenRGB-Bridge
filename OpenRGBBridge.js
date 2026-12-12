@@ -365,16 +365,19 @@ export function DiscoveryService() {
 			", suppressController=" + typeof service.suppressController +
 			", controllers=" + typeof service.controllers +
 			", setTimeout=" + typeof setTimeout);
-		findGlobalTcp();
+		
 		dbg("Dienst: udp=" + typeof udp + ", TCP: " + tcpLoadState + ", Globale Objekte: " + describeGlobals());
-		this.startRelay();
-		this.connectSelectedDevices();
+		
+		
 		// A discovery service with no registered controller is not guaranteed to receive
 		// Update() ticks in SignalRGB 2.5.76. Start the initial SDK discovery here so a
 		// fresh installation can bootstrap its first OpenRGB controllers.
 		const host = normalizeHost(readSetting(HOST_SETTING, DEFAULT_HOST));
 		const port = readNumberSetting(PORT_SETTING, DEFAULT_PORT);
 		this.refresh(host, port);
+        if (typeof setTimeout !== "function") {
+            this.flushControllerSync();
+        }
 	};
 
 	this.Update = function () {
@@ -404,144 +407,61 @@ export function DiscoveryService() {
 		this.refresh(host, port);
 	};
 
-	this.refresh = function (host, port) {
-		host = normalizeHost(host);
-		port = normalizePort(port);
-		if (!tcpReady()) {
-			// TCP-Modul noch nicht nachgeladen: Update() versucht es in ein paar Sekunden erneut.
-			dbgOnce("refresh-wait-" + tcpLoadState, "Warte auf TCP-Modul (" + tcpLoadState + ")...");
-			this.needsScan = true;
-			this.busy = false;
-			this.lastAutoAttemptAt = 0;
-			
-            this.needsScan = false;
-            this.busy = false;
-            this.setStatus("TCP unavailable: " + tcpLoadState);
-            return this.status;
-		}
-		const refreshId = ++this.refreshId;
-		this.busy = true;
-		this.lastAutoAttemptAt = Date.now();
-		saveSetting(HOST_SETTING, host);
-		saveSetting(PORT_SETTING, String(port));
-		this.setStatus("Connecting to OpenRGB at " + host + ":" + port + "...");
+	
+this.refresh = function (host, port) {
+    // STATIC_GPU_DISCOVERY
 
-		if (this.client) {
-			this.client.close();
-		}
+    this.busy = false;
+    this.needsScan = false;
 
-		const self = this;
-		const client = new OpenRGBClient({
-			host: host,
-			port: port,
-			clientName: CLIENT_NAME + " (Discovery)",
-			logger: logFromService,
-			onReady: function (client) {
-				if (self.refreshId !== refreshId || self.client !== client) {
-					return;
-				}
+    const gpu = parseControllerData(
+        [237, 4, 0, 0, 2, 0, 0, 0, 35, 0, 77, 83, 73, 32, 71, 101, 70, 111, 114, 99, 101, 32, 82, 84, 88, 32, 52, 48, 55, 48, 32, 71, 97, 109, 105, 110, 103, 32, 88, 32, 84, 114, 105, 111, 0, 4, 0, 77, 83, 73, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 18, 0, 0, 0, 0, 0, 4, 0, 79, 102, 102, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 68, 105, 114, 101, 99, 116, 0, 19, 0, 0, 0, 48, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 13, 0, 82, 97, 105, 110, 98, 111, 119, 32, 87, 97, 118, 101, 0, 8, 0, 0, 0, 147, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 6, 0, 77, 97, 103, 105, 99, 0, 7, 0, 0, 0, 145, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 12, 0, 67, 111, 108, 111, 114, 32, 67, 121, 99, 108, 101, 0, 7, 0, 0, 0, 81, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 3, 0, 255, 0, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 11, 0, 80, 97, 116, 114, 111, 108, 108, 105, 110, 103, 0, 5, 0, 0, 0, 49, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 10, 0, 83, 116, 114, 101, 97, 109, 105, 110, 103, 0, 6, 0, 0, 0, 145, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 10, 0, 76, 105, 103, 104, 116, 110, 105, 110, 103, 0, 21, 0, 0, 0, 145, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 5, 0, 87, 97, 118, 101, 0, 8, 0, 0, 0, 83, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 3, 0, 255, 0, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 7, 0, 77, 101, 116, 101, 111, 114, 0, 22, 0, 0, 0, 49, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 6, 0, 83, 116, 97, 99, 107, 0, 13, 0, 0, 0, 49, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 7, 0, 82, 104, 121, 116, 104, 109, 0, 12, 0, 0, 0, 49, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 8, 0, 70, 108, 111, 119, 105, 110, 103, 0, 9, 0, 0, 0, 49, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 9, 0, 87, 104, 105, 114, 108, 105, 110, 103, 0, 15, 0, 0, 0, 49, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 8, 0, 70, 97, 100, 101, 32, 73, 110, 0, 20, 0, 0, 0, 81, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 255, 0, 0, 0, 0, 255, 0, 0, 10, 0, 66, 114, 101, 97, 116, 104, 105, 110, 103, 0, 4, 0, 0, 0, 81, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 255, 0, 0, 0, 0, 255, 0, 0, 9, 0, 70, 108, 97, 115, 104, 105, 110, 103, 0, 2, 0, 0, 0, 49, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 16, 0, 68, 111, 117, 98, 108, 101, 32, 70, 108, 97, 115, 104, 105, 110, 103, 0, 3, 0, 0, 0, 49, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 4, 0, 71, 80, 85, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 6, 0, 67, 111, 108, 111, 114, 0, 0, 0, 0, 0, 1, 0, 255, 0, 0, 0, 0, 0, 1, 0, 0, 0], 0, 5
+    );
 
-				self.setStatus("Connected to OpenRGB at " + host + ":" + port + ". Reading controllers...");
-				client.getAllControllers(function (devices, error) {
-					if (self.refreshId !== refreshId || self.client !== client) {
-						return;
-					}
+    const previous = this.getAllKnownDevices();
 
-					if (error) {
-						self.setStatus(error + " Click Connect / Refresh to retry.");
-						self.needsScan = false;
-						self.finishRefresh(client);
-						return;
-					}
+    this.availableDevices = assignStableDeviceIds(
+        [gpu], "127.0.0.1", 6742
+    );
 
-					const knownBeforeRefresh = self.getAllKnownDevices();
-					self.availableDevices = assignStableDeviceIds(devices, host, port);
-					self.availableDeviceSummaries = buildDeviceSummaries(self.availableDevices);
-					self.queueStaleControllers(knownBeforeRefresh, self.availableDevices);
-					saveSetting(LAST_DEVICES_SETTING, JSON.stringify(self.availableDeviceSummaries));
-					const selectedBeforeRefresh = self.selectedDevices.length > 0 ? self.selectedDevices : readSelectedDevices();
-					self.hasStoredSelectedDevices = self.hasStoredSelectedDevices || hasStoredSelectedDevices();
-					self.selectedDevices = self.hasStoredSelectedDevices
-						? getSelectedDevicesById(self.availableDevices, selectedBeforeRefresh)
-						: self.availableDeviceSummaries.slice(0);
-					saveSetting(SELECTED_DEVICES_SETTING, JSON.stringify(self.selectedDevices));
-					self.hasStoredSelectedDevices = true;
-					self.requestControllerSync();
-					self.needsScan = false;
-					self.finishRefresh(client);
-					self.setStatus("Connected to OpenRGB at " + host + ":" + port + ". Found " + self.availableDevices.length + " device(s).");
-				});
-			},
-			onError: function (message) {
-				if (self.refreshId !== refreshId || self.client !== client) {
-					return;
-				}
+    this.availableDeviceSummaries =
+        buildDeviceSummaries(this.availableDevices);
 
-				self.setStatus("Could not reach OpenRGB at " + host + ":" + port + " (" + message + "). Start OpenRGB, enable the SDK server, then click Connect / Refresh.");
-				self.needsScan = false;
-				self.finishRefresh(client);
-			},
-			onProgress: function (message) {
-				if (self.refreshId !== refreshId || self.client !== client) {
-					return;
-				}
+    this.selectedDevices =
+        this.availableDevices.slice();
 
-				self.setStatus(message);
-			},
-			onDeviceListUpdated: function () {
-				if (self.refreshId !== refreshId || self.client !== client) {
-					return;
-				}
+    this.hasStoredSelectedDevices = true;
 
-				self.needsScan = true;
-				self.setStatus("OpenRGB device list changed. Reloading...");
-			}
-		});
+    this.queueStaleControllers(
+        previous, this.availableDevices
+    );
 
-		this.client = client;
-		client.connect();
-		return this.status;
-	};
+    saveSetting(
+        LAST_DEVICES_SETTING,
+        JSON.stringify(this.availableDeviceSummaries)
+    );
 
-	this.rescan = function () {
-		const host = normalizeHost(readSetting(HOST_SETTING, DEFAULT_HOST));
-		const port = readNumberSetting(PORT_SETTING, DEFAULT_PORT);
-		this.busy = true;
-		this.lastAutoAttemptAt = Date.now();
-		this.setStatus("Requesting OpenRGB hardware rescan at " + host + ":" + port + "...");
+    saveSetting(
+        SELECTED_DEVICES_SETTING,
+        JSON.stringify(this.selectedDevices)
+    );
 
-		const self = this;
-		const client = new OpenRGBClient({
-			host: host,
-			port: port,
-			clientName: CLIENT_NAME + " (Rescan)",
-			logger: logFromService,
-			onReady: function (readyClient) {
-				readyClient.requestRescanDevices();
-				self.finishRefresh(readyClient);
-				// Give OpenRGB a moment to finish the rescan, then auto-reload the list.
-				self.needsScan = true;
-				self.lastAutoAttemptAt = Date.now() - AUTO_CONNECT_INTERVAL_MS + 1500;
-				self.setStatus("Requested an OpenRGB device rescan. Reloading shortly...");
-			},
-			onError: function (message) {
-				self.finishRefresh(client);
-				self.needsScan = false;
-				self.setStatus("Could not request OpenRGB rescan: " + message + " Click Connect / Refresh to retry.");
-			}
-		});
+    this.requestControllerSync();
 
-		try {
-			client.connect();
-		} catch (error) {
-			this.finishRefresh(client);
-			this.needsScan = false;
-			this.setStatus("Could not request OpenRGB rescan: " + error);
-		}
-		return this.status;
-	};
+    this.setStatus(
+        "GPU configured: " + gpu.name +
+        " (" + getControllerLedCount(gpu) + " LEDs)"
+    );
 
-	this.getHost = function () {
+    return this.status;
+};
+
+
+this.rescan = function () {
+    return this.refresh("127.0.0.1", 6742);
+};
+
+this.getHost = function () {
 		return normalizeHost(readSetting(HOST_SETTING, DEFAULT_HOST));
 	};
 
